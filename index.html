@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Painel Interativo de Vendas & Recompra</title>
+    <style>
+        :root {
+            --primary: #0f172a; --secondary: #1e293b; --accent: #3b82f6;
+            --bg: #f8fafc; --surface: #ffffff; --text: #334155; --border: #cbd5e1;
+            --curva-a: #10b981; --curva-b: #f59e0b; --curva-c: #ef4444;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); padding: 24px; }
+        header { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; padding: 24px; border-radius: 12px; margin-bottom: 24px; }
+        header h1 { font-size: 24px; margin-bottom: 6px; }
+        header p { color: #94a3b8; font-size: 14px; }
+        .filters { background: var(--surface); padding: 20px; border-radius: 12px; margin-bottom: 24px; border: 1px solid var(--border); display: flex; gap: 16px; flex-wrap: wrap; }
+        .filter-group { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 200px; }
+        .filter-group label { font-size: 12px; font-weight: bold; color: #64748b; text-transform: uppercase; }
+        .filter-group input, .filter-group select { padding: 10px; border-radius: 6px; border: 1px solid var(--border); font-size: 14px; outline: none; }
+        .counter-container { display: flex; gap: 16px; margin-bottom: 24px; }
+        .card-stat { background: var(--surface); padding: 16px; border-radius: 8px; flex: 1; border: 1px solid var(--border); border-left: 5px solid var(--accent); }
+        .card-stat.atrasado { border-left-color: var(--curva-c); }
+        .card-stat.urgente { border-left-color: var(--curva-b); }
+        .card-stat h3 { font-size: 11px; color: #64748b; text-transform: uppercase; }
+        .card-stat p { font-size: 24px; font-weight: bold; margin-top: 4px; }
+        .table-container { background: var(--surface); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+        th { background-color: #f1f5f9; color: #475569; font-weight: 600; padding: 14px; border-bottom: 2px solid var(--border); cursor: pointer; }
+        th:hover { background-color: #e2e8f0; }
+        td { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+        tr:hover { background-color: #f8fafc; }
+        .badge { display: inline-block; padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+        .badge-a { background-color: #d1fae5; color: #065f46; }
+        .badge-b { background-color: #fef3c7; color: #92400e; }
+        .badge-c { background-color: #fee2e2; color: #991b1b; }
+        .status-atrasado { color: #ef4444; font-weight: bold; }
+        .status-hoje { color: #f59e0b; font-weight: bold; }
+        .status-emdia { color: #10b981; }
+        .status-info { color: #64748b; font-style: italic; }
+
+        /* Controles da Paginação */
+        .pagination-container { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; background: var(--surface); padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
+        .pagination-buttons { display: flex; gap: 8px; }
+        .btn-page { padding: 8px 16px; border: 1px solid var(--border); background: white; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; }
+        .btn-page:hover { background: #f1f5f9; }
+        .btn-page:disabled { opacity: 0.4; cursor: not-allowed; }
+        #pageInfo { font-size: 14px; color: #475569; font-weight: 500; }
+    </style>
+    <script src="dados.js"></script>
+</head>
+<body>
+    <header>
+        <h1>Painel de Previsão de Recompras por Cliente</h1>
+        <p>Lista Inteligente baseada no Histórico de Consumo (Otimizado com Paginação Dinâmica).</p>
+    </header>
+
+    <div class="filters">
+        <div class="filter-group">
+            <label>Filtrar Vendedor</label>
+            <select id="searchRca" onchange="resetarEPaginar()">
+                <option value="">-- Todos --</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>Buscar Cliente</label>
+            <input type="text" id="searchCliente" placeholder="Nome ou código..." oninput="resetarEPaginar()">
+        </div>
+        <div class="filter-group">
+            <label>Curva ABC</label>
+            <select id="filterAbc" onchange="resetarEPaginar()">
+                <option value="">-- Todas --</option>
+                <option value="A">Curva A</option>
+                <option value="B">Curva B</option>
+                <option value="C">Curva C</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>Status</label>
+            <select id="filterStatus" onchange="resetarEPaginar()">
+                <option value="">-- Todos --</option>
+                <option value="ATRASADO">🚨 ATRASADO</option>
+                <option value="LIGAR">⚠️ LIGAR HOJE</option>
+                <option value="Em dia">Em dia</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="counter-container">
+        <div class="card-stat" id="stat-total"><h3>Total Filtrado</h3><p>0</p></div>
+        <div class="card-stat atrasado" id="stat-atrasado"><h3>🚨 Atrasados</h3><p>0</p></div>
+        <div class="card-stat urgente" id="stat-urgente"><h3>⚠️ Ligar Hoje</h3><p>0</p></div>
+    </div>
+
+    <div class="table-container">
+        <table id="tabelaDados">
+            <thead>
+                <tr>
+                    <th onclick="ordenar('v')">Vendedor</th>
+                    <th onclick="ordenar('f')">Cliente</th>
+                    <th onclick="ordenar('d')">Produto</th>
+                    <th onclick="ordenar('abc')" style="text-align: center;">Curva ABC</th>
+                    <th onclick="ordenar('m')" style="text-align: center;">Média de Dias</th>
+                    <th onclick="ordenar('ubr')">Última Compra</th>
+                    <th onclick="ordenar('pbr')">Previsão Recompra</th>
+                    <th onclick="ordenar('st')">Status de Ação</th>
+                </tr>
+            </thead>
+            <tbody id="corpoTabela"></tbody>
+        </table>
+    </div>
+
+    <div class="pagination-container">
+        <span id="pageInfo">Mostrando 0-0 de 0 itens</span>
+        <div class="pagination-buttons">
+            <button class="btn-page" id="btnPrev" onclick="mudarPagina(-1)">◀ Anterior</button>
+            <button class="btn-page" id="btnNext" onclick="mudarPagina(1)">Próximo ▶</button>
+        </div>
+    </div>
+
+    <script>
+        const dadosbrutos = typeof dados_vendas !== 'undefined' ? dados_vendas : [];
+
+        // Paginação Globais
+        let paginaAtual = 1;
+        const itensPorPagina = 50; 
+        let dadosFiltrados = [...dadosbrutos];
+        let direcaoOrdem = {};
+
+        // Carrega Filtro de Vendedores
+        const rcas = [...new Set(dadosbrutos.map(item => item.v))].sort();
+        const selectRca = document.getElementById('searchRca');
+        rcas.forEach(rca => {
+            const opt = document.createElement('option'); opt.value = rca; opt.textContent = rca; selectRca.appendChild(opt);
+        });
+
+        function renderizarTabela() {
+            const corpo = document.getElementById('corpoTabela');
+            corpo.innerHTML = '';
+
+            // Recalcula totais dos dados filtrados completos de forma instantânea
+            let totalAtrasados = 0, totalUrgentes = 0;
+            dadosFiltrados.forEach(item => {
+                if(item.st.includes('ATRASADO')) totalAtrasados++;
+                else if(item.st.includes('LIGAR HOJE')) totalUrgentes++;
+            });
+
+            document.getElementById('stat-total').querySelector('p').textContent = dadosFiltrados.length;
+            document.getElementById('stat-atrasado').querySelector('p').textContent = totalAtrasados;
+            document.getElementById('stat-urgente').querySelector('p').textContent = totalUrgentes;
+
+            // Corta a lista para exibir apenas as 50 linhas da página ativa
+            const inicio = (paginaAtual - 1) * itensPorPagina;
+            const fim = inicio + itensPorPagina;
+            const itensPagina = dadosFiltrados.slice(inicio, fim);
+
+            itensPagina.forEach(item => {
+                let statusClass = 'status-emdia';
+                if(item.st.includes('ATRASADO')) statusClass = 'status-atrasado';
+                else if(item.st.includes('LIGAR HOJE')) statusClass = 'status-hoje';
+                else if(item.st.includes('Histórico')) statusClass = 'status-info';
+
+                let freqTexto = item.m === 999999 ? 'Apenas 1 compra' : 'A cada ' + item.m + ' dias';
+
+                corpo.innerHTML += `
+                    <tr>
+                        <td>${item.v}</td>
+                        <td><strong>${item.f}</strong><br><small>Cód: ${item.cc}</small></td>
+                        <td>${item.d}<br><small>Cód: ${item.cp}</small></td>
+                        <td style="text-align: center;"><span class="badge badge-${item.abc.toLowerCase()}">${item.abc}</span></td>
+                        <td style="text-align: center; font-weight: 500; color: #1e293b;">${freqTexto}</td>
+                        <td>${item.ubr}</td>
+                        <td><strong>${item.pbr}</strong></td>
+                        <td class="${statusClass}">${item.st}</td>
+                    </tr>
+                `;
+            });
+
+            // Atualiza botões e textos de paginação
+            const totalPaginas = Math.ceil(dadosFiltrados.length / itensPorPagina) || 1;
+            document.getElementById('pageInfo').textContent = `Página ${paginaAtual} de ${totalPaginas} (Total: ${dadosFiltrados.length} registros)`;
+            document.getElementById('btnPrev').disabled = paginaAtual === 1;
+            document.getElementById('btnNext').disabled = paginaAtual === totalPaginas;
+        }
+
+        function filtrarDados() {
+            const rcaValue = document.getElementById('searchRca').value.toUpperCase();
+            const clienteValue = document.getElementById('searchCliente').value.toUpperCase();
+            const abcValue = document.getElementById('filterAbc').value;
+            const statusValue = document.getElementById('filterStatus').value;
+
+            dadosFiltrados = dadosbrutos.filter(item => {
+                const matchRca = rcaValue === "" || item.v.toUpperCase() === rcaValue;
+                const matchCliente = item.f.toUpperCase().includes(clienteValue) || String(item.cc).includes(clienteValue);
+                const matchAbc = abcValue === "" || item.abc === abcValue;
+                const matchStatus = statusValue === "" || item.st.toUpperCase().includes(statusValue.toUpperCase());
+                return matchRca && matchCliente && matchAbc && matchStatus;
+            });
+        }
+
+        function resetarEPaginar() {
+            paginaAtual = 1;
+            filtrarDados();
+            renderizarTabela();
+        }
+
+        function mudarPagina(direcao) {
+            paginaAtual += direcao;
+            renderizarTabela();
+        }
+
+        function ordenar(chave) {
+            const ascendente = direcaoOrdem[chave] === undefined ? true : !direcaoOrdem[chave];
+            direcaoOrdem[chave] = ascendente;
+
+            // Tratamento especial de ordenação para colunas mapeadas
+            let chaveOrdenacao = chave;
+            if(chave === 'pbr') chaveOrdenacao = 'dp'; // ordena previsão usando os dias restantes numéricos
+
+            dadosFiltrados.sort((a, b) => {
+                let valA = a[chaveOrdenacao]; let valB = b[chaveOrdenacao];
+                if (valA < valB) return ascendente ? -1 : 1;
+                if (valA > valB) return ascendente ? 1 : -1;
+                return 0;
+            });
+            paginaAtual = 1;
+            renderizarTabela();
+        }
+
+        // Inicialização
+        filtrarDados();
+        renderizarTabela();
+    </script>
+</body>
+</html>
